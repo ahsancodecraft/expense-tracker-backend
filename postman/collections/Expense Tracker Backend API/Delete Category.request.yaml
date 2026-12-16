@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/categories/{{category_id}}"
+method: DELETE
+headers:
+  Authorization: Bearer {{access_token}}
+order: 6000

@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/categories"
+method: GET
+headers:
+  Authorization: Bearer {{access_token}}
+order: 5000

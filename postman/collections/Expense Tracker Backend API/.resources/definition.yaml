@@ -1,0 +1,9 @@
+$kind: collection
+description: ""
+variables:
+  base_url: https://expense-tracker-api-0pgf.onrender.com
+  access_token: ""
+  category_id: "1"
+  expense_id: "1"
+  year: "2026"
+  month: "12"

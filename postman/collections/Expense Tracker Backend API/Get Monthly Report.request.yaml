@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/reports/monthly?year={{year}}&month={{month}}"
+method: GET
+headers:
+  Authorization: Bearer {{access_token}}
+queryParams:
+  year: "{{year}}"
+  month: "{{month}}"
+order: 12000

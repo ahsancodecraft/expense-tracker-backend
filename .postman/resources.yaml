@@ -1,0 +1,12 @@
+# Use this workspace to collaborate
+workspace:
+  id: abfecc23-0aa9-44a2-81ee-ae5be220cc1d
+
+localResources:
+  collections: []
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/Expense Tracker Backend API: 1de8aab7-85d4-42a4-ae95-feec61816ead
