@@ -9,7 +9,7 @@
 [![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white)](https://github.com/features/actions)
 [![Render](https://img.shields.io/badge/Render-Live-46E3B7?logo=render&logoColor=black)](https://expense-tracker-api-0pgf.onrender.com)
 
-Production-oriented FastAPI backend for personal expense tracking, category management, JWT authentication, strict per-user data isolation, exact `Decimal` / `NUMERIC` arithmetic, automated Pytest suites, GitHub Actions CI, Docker Compose orchestration, and live Render cloud deployment.
+Production-oriented FastAPI backend for personal expense tracking, category management, monthly budget upserts, monthly spending reports, JWT authentication, strict per-user data isolation, exact `Decimal` / `NUMERIC` arithmetic, automated Pytest suites, GitHub Actions CI, Docker Compose orchestration, and live Render cloud deployment.
 
 ---
 
@@ -43,14 +43,14 @@ Production-oriented FastAPI backend for personal expense tracking, category mana
 
 ## Project Overview
 
-The **Expense Tracker Backend API** enables authenticated users to register, log in with JWT tokens, manage personal expense categories, record and update expenses, and query spending summaries without ever accessing another user's records.
+The **Expense Tracker Backend API** enables authenticated users to register, log in with JWT tokens, manage personal expense categories, record/update/delete expenses, upsert monthly budgets, and fetch monthly spending reports while keeping every user's data isolated.
 
 ### Core Capabilities
 * **Authentication & Security:** Password hashing with `bcrypt` and stateless Bearer token authentication using `PyJWT`.
-* **Data Isolation:** Every query for categories, expenses, and analytics is scoped to the authenticated `user_id`.
+* **Data Isolation:** Every query for categories, expenses, budgets, and monthly reports is scoped to the authenticated `user_id`.
 * **Financial Precision:** Monetary amounts are handled with Python `Decimal` and stored as PostgreSQL `NUMERIC` values to avoid floating-point rounding drift.
 * **Schema & Migrations:** Version-controlled database migrations managed via `Alembic` (`alembic upgrade head`).
-* **Quality Assurance & Delivery:** 42+ unit, integration, and API tests run in `pytest`, automated via GitHub Actions on PostgreSQL, containerized with `Docker` / `Docker Compose`, and deployed on `Render`.
+* **Quality Assurance & Delivery:** Automated unit, integration, and API tests run in `pytest`, enforced via GitHub Actions on PostgreSQL, containerized with `Docker` / `Docker Compose`, and hosted on `Render`.
 
 ---
 
@@ -73,11 +73,11 @@ Client (Swagger UI / Postman / HTTP Client)
      ORM & Migrations (SQLAlchemy + Alembic + psycopg)
                 │
                 ▼
-    PostgreSQL 16 Database (Users, Categories, Expenses)
+    PostgreSQL 16 Database (Users, Categories, Expenses, Budgets)
 ```
 
 ### Key Domain & Execution Rules
-* **Explicit Business Rules:** Amounts must be positive `Decimal` values; category ownership is verified before attaching or filtering expenses.
+* **Explicit Business Rules:** Amounts must be positive `Decimal` values; category ownership and valid dates (`expense_date`) are enforced on expense creation.
 * **Database Driver:** Uses SQLAlchemy with the `postgresql+psycopg` driver for reliable PostgreSQL 16 connectivity.
 * **Startup Migration Flow:** Container startup executes `alembic upgrade head` prior to launching `uvicorn app.main:app`, ensuring schema parity before accepting traffic.
 
@@ -293,6 +293,22 @@ jobs:
     {
       "key": "access_token",
       "value": ""
+    },
+    {
+      "key": "category_id",
+      "value": "1"
+    },
+    {
+      "key": "expense_id",
+      "value": "1"
+    },
+    {
+      "key": "year",
+      "value": "2026"
+    },
+    {
+      "key": "month",
+      "value": "12"
     }
   ],
   "item": [
@@ -303,8 +319,12 @@ jobs:
         "header": [],
         "url": {
           "raw": "{{base_url}}/health",
-          "host": ["{{base_url}}"],
-          "path": ["health"]
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
         }
       }
     },
@@ -312,20 +332,32 @@ jobs:
       "name": "Register User",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"demo@example.com\",\n  \"password\": \"StrongPass123!\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/auth/register",
-          "host": ["{{base_url}}"],
-          "path": ["auth", "register"]
+          "raw": "{{base_url}}/api/v1/auth/register",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "auth",
+            "register"
+          ]
         }
       }
     },
     {
-      "name": "Login (Get JWT Token)",
+      "name": "Login User",
       "event": [
         {
           "listen": "test",
@@ -342,53 +374,164 @@ jobs:
       ],
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"email\": \"demo@example.com\",\n  \"password\": \"StrongPass123!\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/auth/login",
-          "host": ["{{base_url}}"],
-          "path": ["auth", "login"]
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "auth",
+            "login"
+          ]
         }
       }
     },
     {
       "name": "Create Category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if (data.id) {",
+              "  pm.collectionVariables.set('category_id', String(data.id));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
         ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"name\": \"Groceries\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/categories",
-          "host": ["{{base_url}}"],
-          "path": ["categories"]
+          "raw": "{{base_url}}/api/v1/categories",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "categories"
+          ]
+        }
+      }
+    },
+    {
+      "name": "List Categories",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/categories",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "categories"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete Category",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/categories/{{category_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "categories",
+            "{{category_id}}"
+          ]
         }
       }
     },
     {
       "name": "Create Expense",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if (data.id) {",
+              "  pm.collectionVariables.set('expense_id', String(data.id));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": \"24.50\",\n  \"description\": \"Weekly groceries\",\n  \"category_id\": 1\n}"
+          "raw": "{\n  \"amount\": \"24.50\",\n  \"description\": \"Weekly groceries\",\n  \"category_id\": 1,\n  \"expense_date\": \"2026-12-16\"\n}"
         },
         "url": {
-          "raw": "{{base_url}}/expenses",
-          "host": ["{{base_url}}"],
-          "path": ["expenses"]
+          "raw": "{{base_url}}/api/v1/expenses",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "expenses"
+          ]
         }
       }
     },
@@ -397,12 +540,144 @@ jobs:
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
         ],
         "url": {
-          "raw": "{{base_url}}/expenses",
-          "host": ["{{base_url}}"],
-          "path": ["expenses"]
+          "raw": "{{base_url}}/api/v1/expenses",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "expenses"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Update Expense",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"29.99\",\n  \"description\": \"Updated groceries\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/expenses/{{expense_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "expenses",
+            "{{expense_id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete Expense",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/expenses/{{expense_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "expenses",
+            "{{expense_id}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Upsert Monthly Budget",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": \"1500.00\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/budgets/{{year}}/{{month}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "budgets",
+            "{{year}}",
+            "{{month}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get Monthly Report",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/v1/reports/monthly?year={{year}}&month={{month}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reports",
+            "monthly"
+          ],
+          "query": [
+            {
+              "key": "year",
+              "value": "{{year}}"
+            },
+            {
+              "key": "month",
+              "value": "{{month}}"
+            }
+          ]
         }
       }
     }
@@ -491,7 +766,7 @@ Open interactive Swagger documentation in your browser:
 ## 5-Minute Demo Walkthrough
 
 1. **Open Swagger / Health (`0:00 - 1:00`):** Show `https://expense-tracker-api-0pgf.onrender.com/health` (`200 OK`) and `/docs`.
-2. **Register & Login (`1:00 - 2:00`):** Call `/auth/register` and `/auth/login` in Postman or Swagger to obtain a JWT bearer token.
-3. **Create Category & Expense (`2:00 - 3:15`):** Create a category and an expense using exact decimal string `"24.50"`, then list `/expenses`.
-4. **Isolation & Test Suite (`3:15 - 4:15`):** Highlight per-user isolation and show `pytest -v` (42/42 passing) and `.github/workflows/ci.yml`.
+2. **Register & Login (`1:00 - 2:00`):** Call `/api/v1/auth/register` and `/api/v1/auth/login` in Postman or Swagger to obtain a JWT bearer token.
+3. **Create Category, Expense & Budget (`2:00 - 3:15`):** Create a category, create an expense with `"amount": "24.50"` and `"expense_date": "2026-12-16"`, list `/api/v1/expenses`, and check monthly budget/report.
+4. **Isolation & Test Suite (`3:15 - 4:15`):** Highlight per-user isolation and show `pytest -v` and `.github/workflows/ci.yml`.
 5. **Docker & Render Summary (`4:15 - 5:00`):** Recap `Dockerfile`, `docker-compose.yml`, and live cloud hosting on Render.
