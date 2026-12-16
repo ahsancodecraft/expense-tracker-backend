@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/expenses"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{access_token}}
+body:
+  type: text
+  content: |-
+    {
+      "amount": "24.50",
+      "description": "Weekly groceries",
+      "category_id": 1
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const data = pm.response.json();
+      if (data.id) {
+        pm.collectionVariables.set('expense_id', String(data.id));
+      }
+    language: text/javascript
+order: 7000

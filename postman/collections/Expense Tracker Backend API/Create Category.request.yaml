@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/categories"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{access_token}}
+body:
+  type: text
+  content: |-
+    {
+      "name": "Groceries"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      const data = pm.response.json();
+      if (data.id) {
+        pm.collectionVariables.set('category_id', String(data.id));
+      }
+    language: text/javascript
+order: 4000

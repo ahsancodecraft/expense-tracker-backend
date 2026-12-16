@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/expenses/{{expense_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{access_token}}
+body:
+  type: text
+  content: |-
+    {
+      "amount": "29.99",
+      "description": "Updated groceries"
+    }
+order: 9000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/budgets/{{year}}/{{month}}"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{access_token}}
+body:
+  type: text
+  content: |-
+    {
+      "amount": "1500.00"
+    }
+order: 11000
